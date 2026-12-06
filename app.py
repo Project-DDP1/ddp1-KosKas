@@ -47,11 +47,11 @@ AMBANG_PERINGATAN = 0.8  # peringatan muncul di 80% budget
 
 # TODO: ganti dengan data anggota kelompok
 TIM = [
-    {"nama": "Anggota 1", "peran": "Lead Developer & Product Designer",
+    {"nama": "Aqiila Putri Khairunnisa", "peran": "Lead Developer & Product Designer",
+     "github": "https://github.com/aqiila-putri"},
+    {"nama": "Khalishaa Fatih Lengkoano", "peran": "Data & Analisis Keuangan",
      "github": "https://github.com/"},
-    {"nama": "Anggota 2", "peran": "Data & Analisis Keuangan",
-     "github": "https://github.com/"},
-    {"nama": "Anggota 3", "peran": "Backend & Penyimpanan Data",
+    {"nama": "Michael Bryan Prajogo", "peran": "Backend & Penyimpanan Data",
      "github": "https://github.com/"},
 ]
 
@@ -95,6 +95,15 @@ def tambah_pengeluaran(tanggal, nominal, kategori, catatan) -> None:
         "nominal": int(nominal),
     }])
     save_expenses(pd.concat([df, baris], ignore_index=True))
+
+def ubah_pengeluaran(id_baris, tanggal, nominal, kategori, catatan) -> None:
+        df = load_expenses()
+        baris = df["id"] == id_baris
+        df.loc[baris, "tanggal"] = pd.Timestamp(tanggal)
+        df.loc[baris, "nominal"] = int(nominal)
+        df.loc[baris, "kategori"] = kategori
+        df.loc[baris, "catatan"] = catatan.strip()
+        save_expenses(df)
 
 
 def load_settings() -> dict:
@@ -441,6 +450,36 @@ def halaman_riwayat() -> None:
     if st.button(f"🗑️ Hapus {len(terpilih)} baris terpilih", disabled=not terpilih):
         save_expenses(df[~df["id"].isin(terpilih)])
         st.rerun()
+
+    with st.expander("✏️ Edit transaksi"):
+        urut = hasil.sort_values(["tanggal", "id"], ascending=False)
+        if urut.empty:
+            st.caption("Tidak ada transaksi yang cocok dengan filter di atas.")
+        else:
+            pilihan = {
+                int(b["id"]): f"{b['tanggal'].strftime('%d %b %Y')} · "
+                              f"{b['catatan'] or '-'} · {rp(b['nominal'])}"
+                for _, b in urut.iterrows()
+            }
+            id_pilih = st.selectbox("Pilih transaksi", list(pilihan),
+                                    format_func=lambda i: pilihan[i])
+            lama = df[df["id"] == id_pilih].iloc[0]
+            e1, e2 = st.columns(2)
+            tgl = e1.date_input("Tanggal", value=lama["tanggal"].date(),
+                                max_value=date.today(), format="DD/MM/YYYY",
+                                key=f"e_tgl_{id_pilih}")
+            nom = e2.number_input("Nominal (Rp)", min_value=0, step=1000,
+                                  value=int(lama["nominal"]), key=f"e_nom_{id_pilih}")
+            idx = KATEGORI.index(lama["kategori"]) if lama["kategori"] in KATEGORI else 0
+            kat = st.radio("Kategori", KATEGORI, index=idx, horizontal=True,
+                           key=f"e_kat_{id_pilih}")
+            cat = st.text_input("Catatan", value=lama["catatan"], key=f"e_cat_{id_pilih}")
+            if st.button("Simpan perubahan", type="primary"):
+                if nom <= 0:
+                    st.error("Nominal harus lebih dari Rp 0.")
+                else:
+                    ubah_pengeluaran(id_pilih, tgl, nom, kat, cat)
+                    st.rerun()
 
 
 # ---------------------------------------------------------------------------
