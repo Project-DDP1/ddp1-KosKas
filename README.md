@@ -12,8 +12,8 @@ keuangan lebih terkontrol.
 
 ## Cara Menjalankan
 1. Clone repo ini
-2. Install dependensi: `pip install -r requirements.txt`
-3. Jalankan: `python app.py`
+2. Install dependensi: pip install -r requirements.txt
+3. Jalankan: streamlit run app.py
 
 ## Anggota Kelompok
 - Aqiila Putri Khairunnisa (2606887506)
