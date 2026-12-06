@@ -107,7 +107,15 @@ def ubah_pengeluaran(id_baris, tanggal, nominal, kategori, catatan) -> None:
 
 
 def load_settings() -> dict:
-    default = {"budget": 2_500_000, "alarm": True}
+    default = {
+        "budget": 2_500_000,
+        "alarm": True,
+        "tagihan": [
+            {"nama": "WiFi & Listrik Kos", "hari": 28, "nominal": 120_000},
+            {"nama": "Sewa Kamar Kos", "hari": 1, "nominal": 850_000},
+        ],
+        "celengan": {"terkumpul": 420_000, "target": 1_000_000},
+    }
     if SETTINGS_FILE.exists():
         try:
             default.update(json.loads(SETTINGS_FILE.read_text()))
@@ -213,6 +221,86 @@ def ke_halaman(nama: str) -> None:
 # ---------------------------------------------------------------------------
 # Halaman: Dashboard
 # ---------------------------------------------------------------------------
+def tanggal_jatuh_tempo(hari: int, hari_ini: date) -> date:
+    """Tanggal jatuh tempo berikutnya untuk tagihan yang berulang tiap bulan."""
+    def atur(tahun: int, bulan: int) -> date:
+        return date(tahun, bulan, min(hari, monthrange(tahun, bulan)[1]))
+
+    tempo = atur(hari_ini.year, hari_ini.month)
+    if tempo < hari_ini:
+        tahun, bulan = ((hari_ini.year + 1, 1) if hari_ini.month == 12
+                        else (hari_ini.year, hari_ini.month + 1))
+        tempo = atur(tahun, bulan)
+    return tempo
+
+
+def kartu_tagihan_celengan(s: dict, hari_ini: date) -> None:
+    kiri, kanan = st.columns(2)
+
+    # --- Pengingat tagihan rutin kos ---
+    with kiri.container(border=True):
+        st.subheader("Pengingat tagihan rutin kos")
+        urut = sorted(s["tagihan"], key=lambda t: tanggal_jatuh_tempo(t["hari"], hari_ini))
+        if not urut:
+            st.caption("Belum ada tagihan. Tambahkan lewat menu di bawah.")
+        for t in urut[:3]:
+            tempo = tanggal_jatuh_tempo(t["hari"], hari_ini)
+            sisa = (tempo - hari_ini).days
+            keterangan = "hari ini" if sisa == 0 else f"{sisa} hari lagi"
+            teks = f"Jatuh tempo {tempo.day} {BULAN_SINGKAT[tempo.month - 1]} ({keterangan})"
+            a, b = st.columns([3, 2])
+            a.write(f"**{t['nama']}**  \n" + (f":red[{teks}]" if sisa <= 3 else teks))
+            b.write(rp(t["nominal"]))
+
+        with st.expander("Kelola tagihan"):
+            with st.form("form_tagihan", clear_on_submit=True):
+                nama = st.text_input("Nama tagihan", placeholder="Contoh: Laundry langganan")
+                c1, c2 = st.columns(2)
+                hari = c1.number_input("Tanggal jatuh tempo", min_value=1, max_value=31,
+                                       value=1, step=1)
+                nominal = c2.number_input("Nominal (Rp)", min_value=0, step=10_000)
+                tambah = st.form_submit_button("Tambah tagihan")
+            if tambah:
+                if nama.strip() and nominal > 0:
+                    s["tagihan"].append({"nama": nama.strip(), "hari": int(hari),
+                                         "nominal": int(nominal)})
+                    save_settings(s)
+                    st.rerun()
+                else:
+                    st.error("Isi nama dan nominal tagihan dulu.")
+            if s["tagihan"]:
+                hapus = st.selectbox("Hapus tagihan", [t["nama"] for t in s["tagihan"]])
+                if st.button("Hapus tagihan terpilih"):
+                    s["tagihan"] = [t for t in s["tagihan"] if t["nama"] != hapus]
+                    save_settings(s)
+                    st.rerun()
+
+    # --- Celengan darurat ---
+    with kanan.container(border=True):
+        c = s["celengan"]
+        persen = c["terkumpul"] / c["target"] if c["target"] else 0
+        st.subheader("Celengan darurat")
+        st.metric("Terkumpul", rp(c["terkumpul"]))
+        st.progress(min(persen, 1.0),
+                    text=f"{persen:.0%} dari target {rp(c['target'])}")
+        if persen >= 1:
+            st.success("Target celengan darurat tercapai.")
+
+        with st.expander("Atur celengan"):
+            with st.form("form_celengan", clear_on_submit=True):
+                setor = st.number_input("Setor atau tarik (Rp)", value=0, step=10_000,
+                                        help="Isi angka negatif untuk menarik uang.")
+                target_baru = st.number_input("Target (Rp)", min_value=100_000,
+                                              value=int(c["target"]), step=100_000)
+                simpan = st.form_submit_button("Simpan celengan")
+            if simpan:
+                s["celengan"] = {
+                    "terkumpul": max(int(c["terkumpul"] + setor), 0),
+                    "target": int(target_baru),
+                }
+                save_settings(s)
+                st.rerun()
+
 def halaman_dashboard() -> None:
     df = load_expenses()
     s = load_settings()
@@ -285,9 +373,10 @@ def halaman_dashboard() -> None:
             alarm_baru = st.checkbox("Aktifkan peringatan otomatis di 80% budget",
                                      value=bool(s["alarm"]))
             if st.button("Simpan batas"):
-                save_settings({"budget": int(budget_baru), "alarm": alarm_baru})
+                save_settings({**s, "budget": int(budget_baru), "alarm": alarm_baru})
                 st.rerun()
-
+                
+    kartu_tagihan_celengan(s, hari_ini)
     # Per kategori + transaksi terakhir
     k1, k2 = st.columns(2)
     with k1.container(border=True):
