@@ -21,13 +21,14 @@ DATA_DIR = Path("data")
 DATA_FILE = DATA_DIR / "expenses.csv"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 
-KATEGORI = ["Makan", "Transport", "Jajan", "Kuliah", "Hiburan", "Lainnya"]
+KATEGORI = ["Makan", "Transport", "Jajan", "Kuliah", "Hiburan", "Kos", "Lainnya"]
 WARNA = {
     "Makan": "#3f9488",
     "Transport": "#3b63e0",
     "Jajan": "#cc7b2e",
     "Kuliah": "#7c3ee0",
     "Hiburan": "#c93d7a",
+    "Kos": "#b5483a",
     "Lainnya": "#8a7f7a",
 }
 BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
@@ -346,7 +347,8 @@ def halaman_tambah() -> None:
                                    on_click=_pakai_preset, args=(catatan, nominal, kat))
 
         a, b = st.columns(2)
-        a.date_input("Tanggal", value=date.today(), key="f_tanggal", format="DD/MM/YYYY")
+        a.date_input("Tanggal", value=date.today(), max_value=date.today(),
+             key="f_tanggal", format="DD/MM/YYYY")
         b.number_input("Nominal (Rp)", min_value=0, step=1000, key="f_nominal")
         st.radio("Kategori", KATEGORI, horizontal=True, key="f_kategori")
         st.text_input("Catatan (opsional)", key="f_catatan",
