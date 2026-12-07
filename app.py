@@ -13,6 +13,7 @@ from pathlib import Path
 import altair as alt
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import auth
 
@@ -137,6 +138,41 @@ def input_rupiah(label: str, key: str, nilai: int = 0, boleh_negatif: bool = Fal
     st.text_input(label, key=key, placeholder="0", on_change=_rapikan_rupiah,
                   args=(key, boleh_negatif), **kw)
     return ke_angka(st.session_state[key], boleh_negatif)
+
+def titik_otomatis() -> None:
+    """Pasang skrip kecil: kolom berlabel '(Rp)' langsung diberi titik ribuan saat diketik."""
+    kode = r"""
+    (function () {
+      const doc = window.parent.document;
+      if (doc.getElementById('skrip-titik-rupiah')) return;
+      const s = doc.createElement('script');
+      s.id = 'skrip-titik-rupiah';
+      s.textContent = String.raw`
+        document.addEventListener('input', function (e) {
+          const el = e.target;
+          if (!el || el.tagName !== 'INPUT') return;
+          const label = el.getAttribute('aria-label') || '';
+          if (!/\(Rp\)\s*$/.test(label)) return;
+          const raw = el.value;
+          const boleh_minus = label.indexOf('Setor') === 0;
+          const minus = boleh_minus && raw.trim().startsWith('-');
+          const digit = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+          let out = digit.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+          if (minus) out = '-' + out;
+          if (out === raw) return;
+          const sebelum = raw.slice(0, el.selectionStart).replace(/\D/g, '').length;
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(el, out);
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          let i = 0, n = 0;
+          while (i < out.length && n < sebelum) { if (/\d/.test(out[i])) n++; i++; }
+          el.setSelectionRange(i, i);
+        }, true);
+      `;
+      doc.head.appendChild(s);
+    })();
+    """
+    components.html(f"<script>{kode}</script>", height=0)
 
 def load_settings() -> dict:
     default = {
@@ -293,12 +329,28 @@ def kartu_tagihan_celengan(s: dict, hari_ini: date) -> None:
             a.write(f"**{t['nama']}**  \n" + (f":red[{teks}]" if sisa <= 3 else teks))
             b.write(rp(t["nominal"]))
 
-        with st.expander("Atur celengan"):
-            c = s.setdefault("celengan", {"terkumpul": 0, "target": 1_000_000})
-            input_rupiah("Setor atau tarik (Rp)", "c_setor", 0, boleh_negatif=True,
-                         help="Isi angka negatif (contoh -50.000) untuk menarik uang.")
-            input_rupiah("Target (Rp)", "c_target", int(c["target"]))
-            st.button("Simpan celengan", on_click=_simpan_celengan)
+        with st.expander("Kelola tagihan"):
+            with st.form("form_tagihan", clear_on_submit=True):
+                nama = st.text_input("Nama tagihan", placeholder="Contoh: Laundry langganan")
+                c1, c2 = st.columns(2)
+                hari = c1.number_input("Tanggal jatuh tempo", min_value=1, max_value=31,
+                                       value=1, step=1)
+                nominal = ke_angka(c2.text_input("Nominal (Rp)", placeholder="Contoh: 100.000"))
+                tambah = st.form_submit_button("Tambah tagihan")
+            if tambah:
+                if nama.strip() and nominal > 0:
+                    s["tagihan"].append({"nama": nama.strip(), "hari": int(hari),
+                                         "nominal": int(nominal)})
+                    save_settings(s)
+                    st.rerun()
+                else:
+                    st.error("Isi nama dan nominal tagihan dulu.")
+            if s["tagihan"]:
+                hapus = st.selectbox("Hapus tagihan", [t["nama"] for t in s["tagihan"]])
+                if st.button("Hapus tagihan terpilih"):
+                    s["tagihan"] = [t for t in s["tagihan"] if t["nama"] != hapus]
+                    save_settings(s)
+                    st.rerun()
 
     # --- Celengan darurat ---
     with kanan.container(border=True):
@@ -312,19 +364,10 @@ def kartu_tagihan_celengan(s: dict, hari_ini: date) -> None:
             st.success("Target celengan darurat tercapai.")
 
         with st.expander("Atur celengan"):
-            with st.form("form_celengan", clear_on_submit=True):
-                setor = st.number_input("Setor atau tarik (Rp)", value=0, step=10_000,
-                                        help="Isi angka negatif untuk menarik uang.")
-                target_baru = st.number_input("Target (Rp)", min_value=100_000,
-                                              value=int(c["target"]), step=100_000)
-                simpan = st.form_submit_button("Simpan celengan")
-            if simpan:
-                s["celengan"] = {
-                    "terkumpul": max(int(c["terkumpul"] + setor), 0),
-                    "target": int(target_baru),
-                }
-                save_settings(s)
-                st.rerun()
+            input_rupiah("Setor atau tarik (Rp)", "c_setor", 0, boleh_negatif=True,
+                         help="Isi angka negatif (contoh -50.000) untuk menarik uang.")
+            input_rupiah("Target (Rp)", "c_target", int(c["target"]))
+            st.button("Simpan celengan", on_click=_simpan_celengan)
 
 def halaman_dashboard() -> None:
     df = load_expenses()
@@ -856,6 +899,7 @@ def terapkan_gaya() -> None:
 
 def main() -> None:
     terapkan_gaya()
+    titik_otomatis()
     if "user" not in st.session_state:
         halaman_login()
         return
