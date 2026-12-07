@@ -30,13 +30,13 @@ def file_settings() -> Path:
 
 KATEGORI = ["Makan", "Transport", "Jajan", "Kuliah", "Hiburan", "Kos", "Lainnya"]
 WARNA = {
-    "Makan": "#4FD1B5",
-    "Transport": "#7C9CFF",
-    "Jajan": "#F2C14E",
-    "Kuliah": "#A78BFA",
-    "Hiburan": "#F27BA7",
-    "Kos": "#C9552F",
-    "Lainnya": "#8E7F78",
+    "Makan": "#2B2B2B",
+    "Transport": "#7E9DBB",
+    "Jajan": "#B9CDDF",
+    "Kuliah": "#4F6F8F",
+    "Hiburan": "#CECECE",
+    "Kos": "#8A8788",
+    "Lainnya": "#E3DDD6",
 }
 BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember"]
@@ -366,14 +366,14 @@ def halaman_dashboard() -> None:
             tooltip=["Hari", alt.Tooltip("Pengeluaran:Q", format=",.0f")],
         )
         area = garis.mark_area(
-            line={"color": "#F2A58A", "strokeWidth": 3}, interpolate="monotone",
+            line={"color": "#2B2B2B", "strokeWidth": 3}, interpolate="monotone",
             color=alt.Gradient(
                 gradient="linear", x1=1, x2=1, y1=1, y2=0,
-                stops=[alt.GradientStop(color="rgba(242,165,138,0.02)", offset=0),
-                       alt.GradientStop(color="rgba(242,165,138,0.55)", offset=1)]),
+                stops=[alt.GradientStop(color="rgba(43,43,43,0.02)", offset=0),
+                       alt.GradientStop(color="rgba(43,43,43,0.40)", offset=1)]),
         )
-        st.altair_chart(area + garis.mark_point(color="#F2A58A", filled=True, size=60),
-                        height=220)   
+        st.altair_chart(area + garis.mark_point(color="#2B2B2B", filled=True, size=60),
+                        height=220)
     
     with kolom_prediksi.container(border=True):
         st.subheader("Prediksi akhir bulan")
@@ -410,7 +410,7 @@ def halaman_dashboard() -> None:
         if kat.empty:
             st.caption("Belum ada data bulan ini.")
         else:
-            st.bar_chart(kat.rename("Pengeluaran"), horizontal=True, height=260)
+            st.bar_chart(kat.rename("Pengeluaran"), horizontal=True, height=260, color="#2B2B2B")
     with k2.container(border=True):
         st.subheader("Transaksi terakhir")
         terakhir = df.sort_values(["tanggal", "id"], ascending=False).head(5)
@@ -646,7 +646,7 @@ def halaman_analisis() -> None:
             x=alt.X("Bulan:N", sort=None, title=None),
             y=alt.Y("Pengeluaran:Q", title=None),
             color=alt.condition(alt.datum.Bulan == data["Bulan"].iloc[-1],
-                                alt.value("#E0653A"), alt.value("#7C5242")),
+                                alt.value("#2B2B2B"), alt.value("#B9CDDF")),
             tooltip=["Bulan", alt.Tooltip("Pengeluaran:Q", format=",.0f")],
         ).properties(height=300)
         st.altair_chart(bar, width="stretch")
