@@ -2,6 +2,7 @@
 
 Jalankan dengan:  streamlit run app.py
 """
+
 import json
 import random
 from calendar import monthrange
@@ -12,14 +13,20 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+import auth
+
 # ---------------------------------------------------------------------------
 # Konfigurasi
 # ---------------------------------------------------------------------------
 st.set_page_config(page_title="KosKas", page_icon="💸", layout="wide")
 
 DATA_DIR = Path("data")
-DATA_FILE = DATA_DIR / "expenses.csv"
-SETTINGS_FILE = DATA_DIR / "settings.json"
+def file_expenses() -> Path:
+    return auth.folder_user(st.session_state["user"]) / "expenses.csv"
+
+
+def file_settings() -> Path:
+    return auth.folder_user(st.session_state["user"]) / "settings.json"
 
 KATEGORI = ["Makan", "Transport", "Jajan", "Kuliah", "Hiburan", "Kos", "Lainnya"]
 WARNA = {
@@ -66,8 +73,8 @@ def rp(angka) -> str:
 # ---------------------------------------------------------------------------
 def load_expenses() -> pd.DataFrame:
     kolom = ["id", "tanggal", "catatan", "kategori", "nominal"]
-    if DATA_FILE.exists():
-        df = pd.read_csv(DATA_FILE)
+    if file_expenses().exists():
+        df = pd.read_csv(file_expenses())
     else:
         df = pd.DataFrame(columns=kolom)
     df["tanggal"] = pd.to_datetime(df["tanggal"])
@@ -81,7 +88,7 @@ def save_expenses(df: pd.DataFrame) -> None:
     DATA_DIR.mkdir(exist_ok=True)
     out = df.copy()
     out["tanggal"] = out["tanggal"].dt.strftime("%Y-%m-%d")
-    out.to_csv(DATA_FILE, index=False)
+    out.to_csv(file_expenses(), index=False)
 
 
 def tambah_pengeluaran(tanggal, nominal, kategori, catatan) -> None:
@@ -116,9 +123,9 @@ def load_settings() -> dict:
         ],
         "celengan": {"terkumpul": 420_000, "target": 1_000_000},
     }
-    if SETTINGS_FILE.exists():
+    if file_settings().exists():
         try:
-            default.update(json.loads(SETTINGS_FILE.read_text()))
+            default.update(json.loads(file_settings().read_text()))
         except json.JSONDecodeError:
             pass
     return default
@@ -126,7 +133,7 @@ def load_settings() -> dict:
 
 def save_settings(settings: dict) -> None:
     DATA_DIR.mkdir(exist_ok=True)
-    SETTINGS_FILE.write_text(json.dumps(settings))
+    file_settings().write_text(json.dumps(settings))
 
 
 def isi_data_contoh() -> None:
@@ -677,8 +684,46 @@ def halaman_tim() -> None:
 # ---------------------------------------------------------------------------
 # Sidebar + routing
 # ---------------------------------------------------------------------------
+def halaman_login() -> None:
+    st.title("🐷 KosKas")
+    st.caption("Catat uang kos, pantau budget, hidup tenang.")
+    tab_masuk, tab_daftar = st.tabs(["Masuk", "Daftar"])
+
+    with tab_masuk:
+        with st.form("form_masuk"):
+            u = st.text_input("Username")
+            p = st.text_input("Password", type="password")
+            if st.form_submit_button("Masuk", type="primary"):
+                if auth.masuk(u, p):
+                    st.session_state["user"] = u.strip().lower()
+                    st.rerun()
+                else:
+                    st.error("Username atau password salah")
+
+    with tab_daftar:
+        with st.form("form_daftar"):
+            u2 = st.text_input("Pilih username")
+            p2 = st.text_input("Password", type="password")
+            p3 = st.text_input("Ulangi password", type="password")
+            if st.form_submit_button("Buat akun"):
+                if p2 != p3:
+                    st.error("Password tidak sama")
+                else:
+                    pesan = auth.daftar(u2, p2)
+                    if pesan:
+                        st.error(pesan)
+                    else:
+                        st.success("Akun dibuat! Silakan masuk lewat tab Masuk.")
+
 def main() -> None:
+    if "user" not in st.session_state:
+        halaman_login()
+        return
     with st.sidebar:
+        st.caption(f"Halo, **{st.session_state['user']}** 👋")
+        if st.button("Keluar"):
+            del st.session_state["user"]
+            st.rerun()
         st.markdown("## 💸 KosKas")
         st.caption("Keuangan Anak Kos")
         halaman = st.radio("Menu", HALAMAN, key="halaman", label_visibility="collapsed")
@@ -687,7 +732,7 @@ def main() -> None:
                 isi_data_contoh()
                 st.rerun()
             if st.button("Hapus semua data"):
-                DATA_FILE.unlink(missing_ok=True)
+                file_expenses().unlink(missing_ok=True)
                 st.rerun()
 
     {
