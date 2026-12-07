@@ -3,6 +3,7 @@
 Jalankan dengan:  streamlit run app.py
 """
 
+import base64
 import json
 import random
 from calendar import monthrange
@@ -112,6 +113,30 @@ def ubah_pengeluaran(id_baris, tanggal, nominal, kategori, catatan) -> None:
         df.loc[baris, "catatan"] = catatan.strip()
         save_expenses(df)
 
+def format_angka(angka: int) -> str:
+    """1500000 -> '1.500.000' (titik pemisah ribuan)."""
+    return f"{angka:,}".replace(",", ".")
+
+
+def ke_angka(teks: str, boleh_negatif: bool = False) -> int:
+    """'1.500.000' -> 1500000. Karakter selain angka diabaikan."""
+    digit = "".join(ch for ch in str(teks) if ch.isdigit())
+    nilai = int(digit) if digit else 0
+    return -nilai if boleh_negatif and str(teks).strip().startswith("-") else nilai
+
+
+def _rapikan_rupiah(key: str, boleh_negatif: bool) -> None:
+    nilai = ke_angka(st.session_state[key], boleh_negatif)
+    st.session_state[key] = format_angka(nilai) if nilai or st.session_state[key].strip() else ""
+
+
+def input_rupiah(label: str, key: str, nilai: int = 0, boleh_negatif: bool = False, **kw) -> int:
+    """Kolom angka yang otomatis diberi titik ribuan saat ditulis (1500000 jadi 1.500.000)."""
+    if key not in st.session_state:
+        st.session_state[key] = format_angka(nilai)
+    st.text_input(label, key=key, placeholder="0", on_change=_rapikan_rupiah,
+                  args=(key, boleh_negatif), **kw)
+    return ke_angka(st.session_state[key], boleh_negatif)
 
 def load_settings() -> dict:
     default = {
@@ -121,7 +146,7 @@ def load_settings() -> dict:
             {"nama": "WiFi & Listrik Kos", "hari": 28, "nominal": 120_000},
             {"nama": "Sewa Kamar Kos", "hari": 1, "nominal": 850_000},
         ],
-        "celengan": {"terkumpul": 420_000, "target": 1_000_000},
+        "celengan": {"terkumpul": 0, "target": 1_000_000},
     }
     if file_settings().exists():
         try:
@@ -240,6 +265,15 @@ def tanggal_jatuh_tempo(hari: int, hari_ini: date) -> date:
         tempo = atur(tahun, bulan)
     return tempo
 
+def _simpan_celengan() -> None:
+    s = load_settings()
+    c = s["celengan"]
+    setor = ke_angka(st.session_state["c_setor"], boleh_negatif=True)
+    target = max(ke_angka(st.session_state["c_target"]), 100_000)
+    s["celengan"] = {"terkumpul": max(int(c["terkumpul"]) + setor, 0), "target": target}
+    save_settings(s)
+    st.session_state["c_setor"] = "0"
+    st.session_state["c_target"] = format_angka(target)
 
 def kartu_tagihan_celengan(s: dict, hari_ini: date) -> None:
     kiri, kanan = st.columns(2)
@@ -259,28 +293,12 @@ def kartu_tagihan_celengan(s: dict, hari_ini: date) -> None:
             a.write(f"**{t['nama']}**  \n" + (f":red[{teks}]" if sisa <= 3 else teks))
             b.write(rp(t["nominal"]))
 
-        with st.expander("Kelola tagihan"):
-            with st.form("form_tagihan", clear_on_submit=True):
-                nama = st.text_input("Nama tagihan", placeholder="Contoh: Laundry langganan")
-                c1, c2 = st.columns(2)
-                hari = c1.number_input("Tanggal jatuh tempo", min_value=1, max_value=31,
-                                       value=1, step=1)
-                nominal = c2.number_input("Nominal (Rp)", min_value=0, step=10_000)
-                tambah = st.form_submit_button("Tambah tagihan")
-            if tambah:
-                if nama.strip() and nominal > 0:
-                    s["tagihan"].append({"nama": nama.strip(), "hari": int(hari),
-                                         "nominal": int(nominal)})
-                    save_settings(s)
-                    st.rerun()
-                else:
-                    st.error("Isi nama dan nominal tagihan dulu.")
-            if s["tagihan"]:
-                hapus = st.selectbox("Hapus tagihan", [t["nama"] for t in s["tagihan"]])
-                if st.button("Hapus tagihan terpilih"):
-                    s["tagihan"] = [t for t in s["tagihan"] if t["nama"] != hapus]
-                    save_settings(s)
-                    st.rerun()
+        with st.expander("Atur celengan"):
+            c = s.setdefault("celengan", {"terkumpul": 0, "target": 1_000_000})
+            input_rupiah("Setor atau tarik (Rp)", "c_setor", 0, boleh_negatif=True,
+                         help="Isi angka negatif (contoh -50.000) untuk menarik uang.")
+            input_rupiah("Target (Rp)", "c_target", int(c["target"]))
+            st.button("Simpan celengan", on_click=_simpan_celengan)
 
     # --- Celengan darurat ---
     with kanan.container(border=True):
@@ -392,14 +410,16 @@ def halaman_dashboard() -> None:
             st.caption(f"Peringatan otomatis muncul saat pengeluaran mencapai "
                        f"{AMBANG_PERINGATAN:.0%} budget ({rp(s['budget'] * AMBANG_PERINGATAN)}).")
         with st.expander("⚙️ Atur batas budget"):
-            budget_baru = st.number_input("Batas budget baru (Rp)", min_value=100_000,
-                                          max_value=20_000_000, value=int(s["budget"]),
-                                          step=50_000)
+            budget_baru = input_rupiah("Batas budget baru (Rp)", "b_budget", int(s["budget"]),
+                                       help="Antara Rp 100.000 dan Rp 20.000.000.")
             alarm_baru = st.checkbox("Aktifkan peringatan otomatis di 80% budget",
                                      value=bool(s["alarm"]))
             if st.button("Simpan batas"):
-                save_settings({**s, "budget": int(budget_baru), "alarm": alarm_baru})
-                st.rerun()
+                if not 100_000 <= budget_baru <= 20_000_000:
+                    st.error("Batas budget harus antara Rp 100.000 dan Rp 20.000.000.")
+                else:
+                    save_settings({**s, "budget": int(budget_baru), "alarm": alarm_baru})
+                    st.rerun()
                 
     kartu_tagihan_celengan(s, hari_ini)
     # Per kategori + transaksi terakhir
@@ -429,18 +449,18 @@ def halaman_dashboard() -> None:
 # ---------------------------------------------------------------------------
 def _pakai_preset(catatan: str, nominal: int, kategori: str) -> None:
     st.session_state["f_catatan"] = catatan
-    st.session_state["f_nominal"] = nominal
+    st.session_state["f_nominal"] = format_angka(nominal)
     st.session_state["f_kategori"] = kategori
 
 
 def _reset_form() -> None:
-    st.session_state["f_nominal"] = 0
+    st.session_state["f_nominal"] = "0"
     st.session_state["f_catatan"] = ""
     st.session_state["f_kategori"] = KATEGORI[0]
 
 
 def _simpan_form() -> None:
-    nominal = st.session_state["f_nominal"]
+    nominal = ke_angka(st.session_state["f_nominal"])
     if nominal <= 0:
         st.session_state["pesan"] = ("error", "Nominal harus lebih dari Rp 0.")
         return
@@ -454,7 +474,7 @@ def halaman_tambah() -> None:
     st.title("Tambah Pengeluaran")
     st.caption("Catat pengeluaran barumu atau gunakan tombol cepat agar pencatatan lebih praktis.")
 
-    st.session_state.setdefault("f_nominal", 0)
+    st.session_state.setdefault("f_nominal", "0")
     st.session_state.setdefault("f_catatan", "")
     st.session_state.setdefault("f_kategori", KATEGORI[0])
 
@@ -472,7 +492,8 @@ def halaman_tambah() -> None:
         a, b = st.columns(2)
         a.date_input("Tanggal", value=date.today(), max_value=date.today(),
              key="f_tanggal", format="DD/MM/YYYY")
-        b.number_input("Nominal (Rp)", min_value=0, step=1000, key="f_nominal")
+        with b:
+            input_rupiah("Nominal (Rp)", "f_nominal")
         st.radio("Kategori", KATEGORI, horizontal=True, key="f_kategori")
         st.text_input("Catatan (opsional)", key="f_catatan",
                       placeholder="Contoh: Ayam geprek + es teh di kantin",
@@ -767,7 +788,7 @@ def halaman_login() -> None:
     _, tengah, _ = st.columns([1, 1.15, 1])
     with tengah:
         st.markdown(
-            "<div class='merek' style='margin:4vh 0 1.2rem'><div class='logo-kos'>K</div>"
+            f"<div class='merek' style='margin:4vh 0 1.2rem'>{logo_html()}"
             "<div><div class='nama-kos'>KosKas</div>"
             "<div class='sub-kos'>Keuangan Anak Kos</div></div></div>",
             unsafe_allow_html=True)
@@ -816,6 +837,16 @@ def footer_rayo() -> None:
         "</div>",
         unsafe_allow_html=True)
 
+def logo_html() -> str:
+    """Logo dari file logo.png di samping app.py (kalau tidak ada, pakai huruf K)."""
+    for nama in ("logo.png", "logo.jpg", "logo.jpeg", "logo.webp"):
+        file = Path(__file__).parent / nama
+        if file.exists():
+            tipe = "jpeg" if nama.endswith(("jpg", "jpeg")) else nama.split(".")[-1]
+            data = base64.b64encode(file.read_bytes()).decode()
+            return f"<img class='logo-kos logo-img' src='data:image/{tipe};base64,{data}'>"
+    return "<div class='logo-kos'>K</div>"
+
 def terapkan_gaya() -> None:
     """Muat tampilan (warna, font, kartu) dari file gaya.css."""
     file_css = Path(__file__).parent / "gaya.css"
@@ -832,7 +863,7 @@ def main() -> None:
     nama = st.session_state["user"]
     with st.container(key="topbar"):
         kiri, tengah, kanan = st.columns([1.8, 6.0, 2.2], vertical_alignment="center")
-        kiri.markdown("<div class='merek merek-kecil'><div class='logo-kos'>K</div>"
+        kiri.markdown(f"<div class='merek merek-kecil'>{logo_html()}"
                       "<div class='nama-kos'>KosKas</div></div>", unsafe_allow_html=True)
         halaman = tengah.radio("Menu", HALAMAN, key="halaman", horizontal=True,
                                label_visibility="collapsed")
