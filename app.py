@@ -30,13 +30,13 @@ def file_settings() -> Path:
 
 KATEGORI = ["Makan", "Transport", "Jajan", "Kuliah", "Hiburan", "Kos", "Lainnya"]
 WARNA = {
-    "Makan": "#3f9488",
-    "Transport": "#3b63e0",
-    "Jajan": "#cc7b2e",
-    "Kuliah": "#7c3ee0",
-    "Hiburan": "#c93d7a",
-    "Kos": "#b5483a",
-    "Lainnya": "#8a7f7a",
+    "Makan": "#4FD1B5",
+    "Transport": "#7C9CFF",
+    "Jajan": "#F2C14E",
+    "Kuliah": "#A78BFA",
+    "Hiburan": "#F27BA7",
+    "Kos": "#C9552F",
+    "Lainnya": "#8E7F78",
 }
 BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember"]
@@ -355,8 +355,26 @@ def halaman_dashboard() -> None:
         rentang = pd.date_range(end=pd.Timestamp(hari_ini), periods=7)
         harian = (df.groupby("tanggal")["nominal"].sum()
                   .reindex(rentang, fill_value=0).rename("Pengeluaran"))
-        harian.index = [d.strftime("%d %b") for d in harian.index]
-        st.area_chart(harian, color="#9a4426", height=220)
+        
+        data_tren = pd.DataFrame({
+            "Hari": [f"{d.day:02d} {BULAN_SINGKAT[d.month - 1]}" for d in harian.index],
+            "Pengeluaran": harian.values,
+        })
+        garis = alt.Chart(data_tren).encode(
+            x=alt.X("Hari:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("Pengeluaran:Q", title=None),
+            tooltip=["Hari", alt.Tooltip("Pengeluaran:Q", format=",.0f")],
+        )
+        area = garis.mark_area(
+            line={"color": "#F2A58A", "strokeWidth": 3}, interpolate="monotone",
+            color=alt.Gradient(
+                gradient="linear", x1=1, x2=1, y1=1, y2=0,
+                stops=[alt.GradientStop(color="rgba(242,165,138,0.02)", offset=0),
+                       alt.GradientStop(color="rgba(242,165,138,0.55)", offset=1)]),
+        )
+        st.altair_chart(area + garis.mark_point(color="#F2A58A", filled=True, size=60),
+                        height=220)   
+    
     with kolom_prediksi.container(border=True):
         st.subheader("Prediksi akhir bulan")
         st.metric("Status", r["status"])
@@ -628,7 +646,7 @@ def halaman_analisis() -> None:
             x=alt.X("Bulan:N", sort=None, title=None),
             y=alt.Y("Pengeluaran:Q", title=None),
             color=alt.condition(alt.datum.Bulan == data["Bulan"].iloc[-1],
-                                alt.value("#9a4426"), alt.value("#5a4a44")),
+                                alt.value("#E0653A"), alt.value("#7C5242")),
             tooltip=["Bulan", alt.Tooltip("Pengeluaran:Q", format=",.0f")],
         ).properties(height=300)
         st.altair_chart(bar, width="stretch")
@@ -684,55 +702,148 @@ def halaman_tim() -> None:
 # ---------------------------------------------------------------------------
 # Sidebar + routing
 # ---------------------------------------------------------------------------
+PROFIL_AWAL = {"nama": "", "kos": "", "semester": 1, "umur": 19, "email": ""}
+
+def file_profil() -> Path:
+    return auth.folder_user(st.session_state["user"]) / "profil.json"
+
+def baca_profil() -> dict:
+    profil = dict(PROFIL_AWAL)
+    if file_profil().exists():
+        profil.update(json.loads(file_profil().read_text(encoding="utf-8")))
+    return profil
+
+def simpan_profil(profil: dict) -> None:
+    file_profil().write_text(json.dumps(profil, indent=2, ensure_ascii=False), encoding="utf-8")
+
+def inisial(teks: str) -> str:
+    kata = teks.split()
+    if len(kata) >= 2:
+        return (kata[0][0] + kata[1][0]).upper()
+    return teks[:2].upper()
+
+@st.dialog("Edit Profil Akun", width="medium")
+def dialog_profil() -> None:
+    profil = baca_profil()
+    username = st.session_state["user"]
+    st.caption("Perbarui nama, nama kos, semester, dan umurmu saat ini.")
+    nama = st.text_input("Nama Lengkap", value=profil["nama"], max_chars=40,
+                         placeholder="Contoh: Raka Pratama")
+    kolom_kos, kolom_sem, kolom_umur = st.columns([2.2, 1.4, 1])
+    kos = kolom_kos.text_input("Nama Kos", value=profil["kos"], max_chars=30,
+                               placeholder="Contoh: Kos Melati")
+    semester = kolom_sem.selectbox("Semester", list(range(1, 15)),
+                                   index=int(profil["semester"]) - 1,
+                                   format_func=lambda n: f"Semester {n}")
+    umur = kolom_umur.number_input("Umur", min_value=15, max_value=60, step=1,
+                                   value=int(profil["umur"]))
+    email = st.text_input("Email Akun", value=profil["email"],
+                          placeholder="nama@kampus.ac.id")
+
+    tampil_nama = nama.strip() or username
+    keterangan = " \u2022 ".join(x for x in [kos.strip(), f"Sem. {semester}", f"{umur} th"] if x)
+    st.markdown(
+        "<div class='profil-pratinjau'>"
+        f"<span class='profil-avatar'>{inisial(tampil_nama)}</span>"
+        f"<div><b>{tampil_nama}</b><br><small>{keterangan}</small></div>"
+        "<span class='profil-tag'>Pratinjau profil</span></div>",
+        unsafe_allow_html=True)
+
+    kiri, batal, simpan = st.columns([1.3, 1, 1.4], vertical_alignment="center")
+    if kiri.button("Keluar Akun", key="keluar_profil", type="tertiary"):
+        del st.session_state["user"]
+        st.rerun()
+    if batal.button("Batal", width="stretch"):
+        st.rerun()
+    if simpan.button("Simpan Profil", type="primary", width="stretch"):
+        if not nama.strip():
+            st.error("Nama tidak boleh kosong")
+        else:
+            simpan_profil({"nama": nama.strip(), "kos": kos.strip(), "semester": int(semester),
+                           "umur": int(umur), "email": email.strip()})
+            st.rerun()
+
 def halaman_login() -> None:
-    st.title("🐷 KosKas")
-    st.caption("Catat uang kos, pantau budget, hidup tenang.")
-    tab_masuk, tab_daftar = st.tabs(["Masuk", "Daftar"])
+    _, tengah, _ = st.columns([1, 1.15, 1])
+    with tengah:
+        st.markdown(
+            "<div class='merek' style='margin:4vh 0 1.2rem'><div class='logo-kos'>K</div>"
+            "<div><div class='nama-kos'>KosKas</div>"
+            "<div class='sub-kos'>Keuangan Anak Kos</div></div></div>",
+            unsafe_allow_html=True)
+        with st.container(border=True):
+            st.subheader("Selamat datang")
+            st.caption("Masuk atau buat akun untuk mulai mencatat pengeluaran kosmu.")
+            tab_masuk, tab_daftar = st.tabs(["Masuk", "Daftar"])
+            with tab_masuk:
+                with st.form("form_masuk"):
+                    u = st.text_input("Username")
+                    p = st.text_input("Password", type="password")
+                    if st.form_submit_button("Masuk", type="primary", width="stretch"):
+                        if auth.masuk(u, p):
+                            st.session_state["user"] = u.strip().lower()
+                            st.rerun()
+                        else:
+                            st.error("Username atau password salah")
+            with tab_daftar:
+                with st.form("form_daftar"):
+                    u2 = st.text_input("Pilih username")
+                    p2 = st.text_input("Password", type="password", key="daftar_p1")
+                    p3 = st.text_input("Ulangi password", type="password", key="daftar_p2")
+                    if st.form_submit_button("Buat akun", type="primary", width="stretch"):
+                        if p2 != p3:
+                            st.error("Password tidak sama")
+                        else:
+                            pesan = auth.daftar(u2, p2)
+                            if pesan:
+                                st.error(pesan)
+                            else:
+                                st.success("Akun dibuat! Silakan masuk lewat tab Masuk.")
 
-    with tab_masuk:
-        with st.form("form_masuk"):
-            u = st.text_input("Username")
-            p = st.text_input("Password", type="password")
-            if st.form_submit_button("Masuk", type="primary"):
-                if auth.masuk(u, p):
-                    st.session_state["user"] = u.strip().lower()
-                    st.rerun()
-                else:
-                    st.error("Username atau password salah")
+def footer_rayo() -> None:
+    st.markdown(
+        "<div class='footer-rayo'>"
+        "<div class='footer-merek'>KosKas</div>"
+        "<div class='footer-kolom'>"
+        "<div><b>Menu</b><span>Dashboard</span><span>Tambah Pengeluaran</span>"
+        "<span>Riwayat Transaksi</span><span>Analisis</span></div>"
+        "<div><b>Tentang</b><span>Tim Kami</span><span>Proyek DDP1</span><span>Fasilkom UI</span></div>"
+        "<div class='footer-slogan'><i>Catat dulu, jajan kemudian.</i>"
+        "<p>Pantau pengeluaran kos supaya akhir bulan tidak panik.</p></div>"
+        "</div>"
+        "<div class='footer-bawah'><span>&copy; 2026 KosKas</span>"
+        "<span>Proyek Kelompok Dasar-Dasar Pemrograman 1</span></div>"
+        "</div>",
+        unsafe_allow_html=True)
 
-    with tab_daftar:
-        with st.form("form_daftar"):
-            u2 = st.text_input("Pilih username")
-            p2 = st.text_input("Password", type="password")
-            p3 = st.text_input("Ulangi password", type="password")
-            if st.form_submit_button("Buat akun"):
-                if p2 != p3:
-                    st.error("Password tidak sama")
-                else:
-                    pesan = auth.daftar(u2, p2)
-                    if pesan:
-                        st.error(pesan)
-                    else:
-                        st.success("Akun dibuat! Silakan masuk lewat tab Masuk.")
+def terapkan_gaya() -> None:
+    """Muat tampilan (warna, font, kartu) dari file gaya.css."""
+    file_css = Path(__file__).parent / "gaya.css"
+    if file_css.exists():
+        st.markdown(f"<style>{file_css.read_text(encoding='utf-8')}</style>",
+                    unsafe_allow_html=True)
 
 def main() -> None:
+    terapkan_gaya()
     if "user" not in st.session_state:
         halaman_login()
         return
-    with st.sidebar:
-        st.caption(f"Halo, **{st.session_state['user']}** 👋")
-        if st.button("Keluar"):
-            del st.session_state["user"]
-            st.rerun()
-        st.markdown("## 💸 KosKas")
-        st.caption("Keuangan Anak Kos")
-        halaman = st.radio("Menu", HALAMAN, key="halaman", label_visibility="collapsed")
-        with st.expander("Alat demo"):
-            if st.button("Isi data contoh"):
-                isi_data_contoh()
-                st.rerun()
-            if st.button("Hapus semua data"):
-                file_expenses().unlink(missing_ok=True)
+
+    nama = st.session_state["user"]
+    with st.container(key="topbar"):
+        kiri, tengah, kanan = st.columns([1.8, 6.0, 2.2], vertical_alignment="center")
+        kiri.markdown("<div class='merek merek-kecil'><div class='logo-kos'>K</div>"
+                      "<div class='nama-kos'>KosKas</div></div>", unsafe_allow_html=True)
+        halaman = tengah.radio("Menu", HALAMAN, key="halaman", horizontal=True,
+                               label_visibility="collapsed")
+        with kanan:
+            profil_chip, keluar = st.columns([1.5, 1], vertical_alignment="center")
+            tampil = baca_profil()["nama"] or nama
+            if profil_chip.button(tampil, key="btn_profil", help="Edit profil",
+                                  width="stretch"):
+                dialog_profil()
+            if keluar.button("Keluar", width="stretch"):
+                del st.session_state["user"]
                 st.rerun()
 
     {
@@ -743,5 +854,15 @@ def main() -> None:
         "Tim Kami": halaman_tim,
     }[halaman]()
 
+    with st.expander("Alat demo"):
+        kolom_a, kolom_b, _ = st.columns([1, 1, 3])
+        if kolom_a.button("Isi data contoh"):
+            isi_data_contoh()
+            st.rerun()
+        if kolom_b.button("Hapus semua data"):
+            file_expenses().unlink(missing_ok=True)
+            st.rerun()
+
+    footer_rayo()
 
 main()
