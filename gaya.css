@@ -240,3 +240,31 @@ hr { border-color: var(--tepi) !important; }
 [data-baseweb="calendar"] button:hover { background: #D5E1EC !important; }
 [data-testid="stDateInputCalendar"] { background: #FEF9F4 !important; border-radius: 16px; border: 1px solid #D5E1EC; box-shadow: 0 16px 40px rgba(17, 17, 17, 0.18); padding: .4rem; }
 [data-testid="stDateInputCalendar"] * { color: #111111; }
+.logo-img { object-fit: cover; background: #FFFFFF; border-radius: 26%; padding: 0; box-shadow: 0 4px 14px rgba(17, 17, 17, 0.12); }
+[data-testid="stTooltipContent"] { background: #FEF9F4 !important; color: #111111 !important; border: 1px solid #D5E1EC; border-radius: 12px; box-shadow: 0 10px 28px rgba(17, 17, 17, 0.16); }
+[data-testid="stTooltipContent"] * { color: #111111 !important; }
+
+/* ---------- Dropdown (selectbox/multiselect) dan tooltip diagram: solid ---------- */
+[data-testid="stSelectboxVirtualDropdown"], [data-testid="stMultiSelectVirtualDropdown"],
+[data-testid="stSelectboxVirtualDropdown"] > div, [data-testid="stMultiSelectVirtualDropdown"] > div,
+div:has(> [data-testid="stSelectboxVirtualDropdown"]), div:has(> [data-testid="stMultiSelectVirtualDropdown"]),
+ul[role="listbox"], [role="listbox"] {
+  background: #FEF9F4 !important; opacity: 1 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+div:has(> [data-testid="stSelectboxVirtualDropdown"]), div:has(> [data-testid="stMultiSelectVirtualDropdown"]) {
+  border-radius: 14px; border: 1px solid #D5E1EC; box-shadow: 0 16px 40px rgba(17, 17, 17, 0.18);
+}
+[role="listbox"] [role="option"], [role="listbox"] li { color: #111111 !important; }
+[role="listbox"] [role="option"]:hover, [role="listbox"] [aria-selected="true"] { background: #D5E1EC !important; }
+#vg-tooltip-element, .vg-tooltip {
+  background: #FEF9F4 !important; color: #111111 !important; opacity: 1 !important;
+  border: 1px solid #D5E1EC !important; border-radius: 12px !important;
+  box-shadow: 0 10px 28px rgba(17, 17, 17, 0.18) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+#vg-tooltip-element *, .vg-tooltip * { color: #111111 !important; }
+
+/* Sembunyikan tulisan "Press Enter to apply" di kolom angka dan wadah skrip kosong */
+[data-testid="InputInstructions"] { display: none !important; }
+[data-testid="stElementContainer"]:has(iframe[height="0"]) { display: none !important; }
