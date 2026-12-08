@@ -64,6 +64,7 @@ TIM = [
      "github": "https://github.com/"},
 ]
 
+SUMBU_RP = "replace(format(datum.value, ','), regexp(',', 'g'), '.')"   # 1,800,000 -> 1.800.000
 
 def rp(angka) -> str:
     """Format angka ke Rupiah, contoh: 1850000 -> Rp 1.850.000"""
@@ -418,13 +419,14 @@ def halaman_dashboard() -> None:
                   .reindex(rentang, fill_value=0).rename("Pengeluaran"))
         
         data_tren = pd.DataFrame({
-            "Hari": [f"{d.day:02d} {BULAN_SINGKAT[d.month - 1]}" for d in harian.index],
+            "Tanggal": [f"{d.day:02d} {BULAN_SINGKAT[d.month - 1]}" for d in harian.index],
             "Pengeluaran": harian.values,
+            "Rp": [rp(v) for v in harian.values],
         })
         garis = alt.Chart(data_tren).encode(
-            x=alt.X("Hari:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
-            y=alt.Y("Pengeluaran:Q", title=None),
-            tooltip=["Hari", alt.Tooltip("Pengeluaran:Q", format=",.0f")],
+            x=alt.X("Tanggal:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("Pengeluaran:Q", title=None, axis=alt.Axis(labelExpr=SUMBU_RP)),
+            tooltip=["Tanggal", alt.Tooltip("Rp:N", title="Pengeluaran")],
         )
         area = garis.mark_area(
             line={"color": "#2B2B2B", "strokeWidth": 3}, interpolate="monotone",
@@ -612,6 +614,7 @@ def halaman_riwayat() -> None:
 
     tampil = hasil.sort_values(["tanggal", "id"], ascending=False)[
         ["id", "tanggal", "catatan", "kategori", "nominal"]].copy()
+    tampil["nominal"] = tampil["nominal"].map(rp)
     tampil["hapus"] = False
     editan = st.data_editor(
         tampil, hide_index=True, width="stretch", key="editor_riwayat",
@@ -621,7 +624,7 @@ def halaman_riwayat() -> None:
             "tanggal": st.column_config.DateColumn("Tanggal", format="DD MMM YYYY"),
             "catatan": "Catatan",
             "kategori": "Kategori",
-            "nominal": st.column_config.NumberColumn("Nominal", format="Rp %d"),
+            "nominal": st.column_config.TextColumn("Nominal"),
             "hapus": st.column_config.CheckboxColumn("Hapus?"),
         })
     terpilih = editan.loc[editan["hapus"], "id"].tolist()
@@ -686,6 +689,7 @@ def halaman_analisis() -> None:
             st.caption("Belum ada data bulan ini.")
         else:
             kat["persen"] = kat["nominal"] / kat["nominal"].sum()
+            kat["Rp"] = kat["nominal"].map(rp)
             donat = alt.Chart(kat).mark_arc(innerRadius=70).encode(
                 theta="nominal:Q",
                 color=alt.Color("kategori:N", legend=alt.Legend(title=None),
@@ -708,10 +712,10 @@ def halaman_analisis() -> None:
         })
         bar = alt.Chart(data).mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
             x=alt.X("Bulan:N", sort=None, title=None),
-            y=alt.Y("Pengeluaran:Q", title=None),
+            y=alt.Y("Pengeluaran:Q", title=None, axis=alt.Axis(labelExpr=SUMBU_RP)),
             color=alt.condition(alt.datum.Bulan == data["Bulan"].iloc[-1],
                                 alt.value("#2B2B2B"), alt.value("#B9CDDF")),
-            tooltip=["Bulan", alt.Tooltip("Pengeluaran:Q", format=",.0f")],
+            tooltip=["Bulan", alt.Tooltip("Rp:N", title="Pengeluaran")],
         ).properties(height=300)
         st.altair_chart(bar, width="stretch")
 
