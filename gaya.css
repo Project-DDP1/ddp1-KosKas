@@ -268,3 +268,13 @@ div:has(> [data-testid="stSelectboxVirtualDropdown"]), div:has(> [data-testid="s
 /* Sembunyikan tulisan "Press Enter to apply" di kolom angka dan wadah skrip kosong */
 [data-testid="InputInstructions"] { display: none !important; }
 [data-testid="stElementContainer"]:has(iframe[height="0"]) { display: none !important; }
+
+/* Menu kolom tabel (Sort, Format, Autosize, dst): harus solid */
+[data-testid="stDataFrameColumnMenu"], [data-testid="stDataFrameColumnMenu"] [role="menu"],
+[data-testid="portal"] [role="menu"], [data-testid="portal"] [role="menuitem"] {
+  background: #FEF9F4 !important; opacity: 1 !important; color: #111111 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+[data-testid="stDataFrameColumnMenu"] { border-radius: 14px; border: 1px solid #D5E1EC; box-shadow: 0 16px 40px rgba(17, 17, 17, 0.18); }
+[data-testid="portal"] [role="menu"] { border-radius: 14px; border: 1px solid #D5E1EC; box-shadow: 0 16px 40px rgba(17, 17, 17, 0.18); }
+[data-testid="portal"] [role="menuitem"]:hover { background: #D5E1EC !important; }
