@@ -65,11 +65,11 @@ Data pengguna disimpan di folder `data/` (tidak ikut ke GitHub).
 
 Kelompok 12, kelas DDP1 F
 
-| Nama | NPM | 
-
-| Aqiila Putri Khairunnisa | 2606887506 | 
-| Khaalishaa Fatih Lengkoano | 2606748515 | 
-| Michael Bryan Prajogo | 2606748591 | 
+| Nama | NPM | Peran |
+|---|---|---|
+| Aqiila Putri Khairunnisa | 2606887506 | Pengembangan utama: logika aplikasi (`app.py`), login dan data per pengguna, dashboard, tambah pengeluaran, riwayat, analisis, edit profil, tampilan (CSS), deploy, dan dokumentasi |
+| Khaalishaa Fatih Lengkoano | 2606748515 | Desain: logo KosKas dan mockup Figma, serta masukan dan pengujian tampilan |
+| Michael Bryan Prajogo | 2606748591 | Pengujian fitur dan masukan |
 
 ## Tautan
 
