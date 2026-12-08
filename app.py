@@ -58,10 +58,10 @@ AMBANG_PERINGATAN = 0.8  # peringatan muncul di 80% budget
 TIM = [
     {"nama": "Aqiila Putri Khairunnisa", "peran": "Lead Developer & Product Designer",
      "github": "https://github.com/aqiila-putri"},
-    {"nama": "Khalishaa Fatih Lengkoano", "peran": "Data & Analisis Keuangan",
-     "github": "https://github.com/"},
+    {"nama": "Khaalishaa Fatih Lengkoano", "peran": "Data & Analisis Keuangan",
+     "github": "https://github.com/khaalishaaFL-00"},
     {"nama": "Michael Bryan Prajogo", "peran": "Backend & Penyimpanan Data",
-     "github": "https://github.com/"},
+     "github": "https://github.com/Tikuskeju"},
 ]
 
 SUMBU_RP = "replace(format(datum.value, ','), regexp(',', 'g'), '.')"   # 1,800,000 -> 1.800.000
