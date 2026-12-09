@@ -1026,6 +1026,25 @@ def terapkan_gaya() -> None:
         st.markdown(f"<style>{file_css.read_text(encoding='utf-8')}</style>",
                     unsafe_allow_html=True)
 
+    # Tooltip diagram meluncur mulus saat pindah dari satu titik/batang ke yang lain
+    st.markdown(
+        """
+        <style>
+        #vg-tooltip-element {
+            transition: left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+                        top 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+                        visibility 0s linear 0.12s !important;
+        }
+        #vg-tooltip-element.visible {
+            transition: left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+                        top 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+                        visibility 0s !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
 def main() -> None:
     terapkan_gaya()
     titik_otomatis()
