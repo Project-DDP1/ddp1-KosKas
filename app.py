@@ -1028,9 +1028,10 @@ def terapkan_gaya() -> None:
 
     # Tooltip diagram meluncur mulus saat pindah dari satu titik/batang ke yang lain
         # Tooltip diagram: muncul dengan fade + scale (gaya Material Design)
-    st.markdown(
+        st.markdown(
         """
         <style>
+        /* ---- Tooltip diagram (fade + scale) ---- */
         #vg-tooltip-element {
             opacity: 0;
             transform: scale(0.85);
@@ -1046,6 +1047,29 @@ def terapkan_gaya() -> None:
             transition: opacity 150ms cubic-bezier(0, 0, 0.2, 1),
                         transform 150ms cubic-bezier(0, 0, 0.2, 1),
                         visibility 0s !important;
+        }
+
+        /* ---- Efek halaman, kartu, tombol ---- */
+        @keyframes naik-masuk {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            animation: naik-masuk 0.35s cubic-bezier(0, 0, 0.2, 1) both;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"]:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(43, 43, 43, 0.08);
+        }
+        .stButton > button, .stDownloadButton > button {
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+        .stButton > button:hover { transform: translateY(-1px); }
+        .stButton > button:active { transform: scale(0.97); }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { animation: none !important; transition: none !important; }
         }
         </style>
         """,
