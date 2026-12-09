@@ -370,6 +370,124 @@ def kartu_tagihan_celengan(s: dict, hari_ini: date) -> None:
             input_rupiah("Target (Rp)", "c_target", int(c["target"]))
             st.button("Simpan celengan", on_click=_simpan_celengan)
 
+
+HARI_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+JENIS_UTANG = ["Aku berutang", "Teman berutang"]
+
+def buat_tips(df: pd.DataFrame, budget: int, hari_ini: date) -> list:
+    """Tips hemat dari aturan sederhana (tanpa AI), berdasarkan data pengeluaran."""
+    r = hitung_ringkasan(df, budget, hari_ini)
+    bulan_ini = r["bulan_ini"]
+    if bulan_ini.empty:
+        return ["Catat beberapa pengeluaran dulu, nanti tips hemat muncul di sini."]
+
+    tips = []
+    # 1. Proyeksi terhadap budget
+    if r["status"] == "Melebihi budget":
+        tips.append("Dengan laju sekarang, pengeluaran bulan ini diperkirakan melebihi budget. "
+                    f"Usahakan maksimal {rp(r['jatah_harian'])} per hari untuk sisa bulan ini.")
+    elif r["status"] == "Waspada":
+        tips.append("Pengeluaran diperkirakan mendekati batas budget. "
+                    f"Jatah aman sekitar {rp(r['jatah_harian'])} per hari untuk sisa bulan ini.")
+
+    # 2. Kategori yang naik dibanding periode yang sama bulan lalu
+    bulan_lalu = date(hari_ini.year, hari_ini.month, 1) - timedelta(days=1)
+    lalu = data_bulan(df, bulan_lalu.year, bulan_lalu.month)
+    lalu = lalu[lalu["tanggal"].dt.day <= hari_ini.day]
+    kini = bulan_ini.groupby("kategori")["nominal"].sum()
+    sebelum = lalu.groupby("kategori")["nominal"].sum()
+    naik = []
+    for kat, nilai in kini.items():
+        awal = int(sebelum.get(kat, 0))
+        if awal > 0 and nilai - awal >= 50_000 and nilai >= awal * 1.3:
+            naik.append((nilai / awal - 1, kat, int(nilai)))
+    if naik:
+        persen, kat, nilai = max(naik)
+        tips.append(f"Pengeluaran {kat} naik {persen:.0%} dibanding periode yang sama bulan lalu "
+                    f"(sekarang {rp(nilai)}). Coba kurangi di kategori ini.")
+
+    # 3. Kategori terbesar (selain Kos, karena sewa memang tetap)
+    terbesar = kini.idxmax()
+    porsi = kini.max() / kini.sum()
+    if porsi >= 0.4 and terbesar != "Kos":
+        tips.append(f"{terbesar} menyumbang {porsi:.0%} dari pengeluaranmu bulan ini. "
+                    "Di sinilah penghematan paling terasa.")
+
+    # 4. Hari dengan pengeluaran terbesar
+    if len(bulan_ini) >= 7:
+        per_hari = bulan_ini.groupby(bulan_ini["tanggal"].dt.weekday)["nominal"].sum()
+        tips.append(f"Bulan ini pengeluaran paling besar jatuh pada hari {HARI_ID[int(per_hari.idxmax())]}. "
+                    "Siapkan jatah khusus untuk hari itu.")
+
+    if not tips:
+        tips.append("Pengeluaranmu masih terkendali bulan ini. Pertahankan kebiasaan mencatatmu.")
+    return tips[:3]
+
+
+def kartu_tips(s: dict, hari_ini: date) -> None:
+    with st.container(border=True):
+        st.subheader("Tips hemat")
+        st.caption("Dihitung otomatis dari catatan pengeluaranmu.")
+        for tip in buat_tips(load_expenses(), s["budget"], hari_ini):
+            st.markdown(f"- {tip}")
+
+def kartu_utang(s: dict) -> None:
+    """Catatan utang dan piutang teman, disimpan di pengaturan pengguna."""
+    daftar = s.setdefault("utang", [])
+    aktif = [u for u in daftar if not u.get("lunas")]
+    harus_bayar = sum(u["nominal"] for u in aktif if u["arah"] == JENIS_UTANG[0])
+    akan_terima = sum(u["nominal"] for u in aktif if u["arah"] == JENIS_UTANG[1])
+
+    with st.container(border=True):
+        st.subheader("Utang dan piutang teman")
+        m1, m2 = st.columns(2)
+        m1.metric("Harus kamu bayar", rp(harus_bayar))
+        m2.metric("Akan kamu terima", rp(akan_terima))
+        if not aktif:
+            st.caption("Belum ada catatan. Tambahkan lewat menu di bawah.")
+        for u in aktif[:4]:
+            a, b = st.columns([3, 2])
+            ket = "Kamu berutang" if u["arah"] == JENIS_UTANG[0] else "Berutang padamu"
+            catatan = f" ({u['catatan']})" if u.get("catatan") else ""
+            a.write(f"**{u['nama']}**  \n{ket}{catatan}")
+            b.write(rp(u["nominal"]))
+        if len(aktif) > 4:
+            st.caption(f"Dan {len(aktif) - 4} catatan lainnya.")
+
+        with st.expander("Kelola utang"):
+            with st.form("form_utang", clear_on_submit=True):
+                nama = st.text_input("Nama teman", placeholder="Contoh: Rina")
+                arah = st.radio("Jenis", JENIS_UTANG, horizontal=True)
+                nominal = ke_angka(st.text_input("Nominal (Rp)", placeholder="Contoh: 50.000"))
+                catatan = st.text_input("Catatan (opsional)",
+                                        placeholder="Contoh: patungan makan malam")
+                tambah = st.form_submit_button("Tambah catatan")
+            if tambah:
+                if nama.strip() and nominal > 0:
+                    id_baru = max([u.get("id", 0) for u in daftar], default=0) + 1
+                    daftar.append({"id": id_baru, "nama": nama.strip(), "arah": arah,
+                                   "nominal": int(nominal), "catatan": catatan.strip(),
+                                   "tanggal": date.today().isoformat(), "lunas": False})
+                    save_settings(s)
+                    st.rerun()
+                else:
+                    st.error("Isi nama teman dan nominal dulu.")
+            if aktif:
+                label = {u["id"]: f"{u['nama']} - {rp(u['nominal'])}" for u in aktif}
+                pilihan = st.selectbox("Pilih catatan", list(label), format_func=label.get)
+                c1, c2 = st.columns(2)
+                if c1.button("Tandai lunas"):
+                    for u in daftar:
+                        if u["id"] == pilihan:
+                            u["lunas"] = True
+                    save_settings(s)
+                    st.rerun()
+                if c2.button("Hapus catatan"):
+                    s["utang"] = [u for u in daftar if u["id"] != pilihan]
+                    save_settings(s)
+                    st.rerun()
+
+
 def halaman_dashboard() -> None:
     df = load_expenses()
     s = load_settings()
@@ -467,6 +585,12 @@ def halaman_dashboard() -> None:
                     st.rerun()
                 
     kartu_tagihan_celengan(s, hari_ini)
+
+    kolom_tips, kolom_utang = st.columns(2)
+    with kolom_tips:
+        kartu_tips(s, hari_ini)
+    with kolom_utang:
+        kartu_utang(s)
     # Per kategori + transaksi terakhir
     k1, k2 = st.columns(2)
     with k1.container(border=True):
