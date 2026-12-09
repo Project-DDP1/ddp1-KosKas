@@ -833,6 +833,7 @@ def halaman_analisis() -> None:
         data = pd.DataFrame({
             "Bulan": [f"{BULAN_SINGKAT[p.month - 1]} {p.year}" for p in idx],
             "Pengeluaran": per.values,
+            "Rp": [rp(v) for v in per.values],
         })
         bar = alt.Chart(data).mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
             x=alt.X("Bulan:N", sort=None, title=None),
