@@ -170,13 +170,16 @@ def titik_otomatis() -> None:
           el.setSelectionRange(i, i);
         }, true);
 
-        document.addEventListener('mousemove', function (e) {
+        function sembunyikanTooltip() {
           const tip = document.getElementById('vg-tooltip-element');
           if (!tip || !tip.classList.contains('visible')) return;
-          if (!e.target.closest || !e.target.closest('.vega-embed')) {
+          if (!document.querySelector('.vega-embed:hover')) {
             tip.classList.remove('visible');
           }
-        }, true);
+        }
+        document.addEventListener('mousemove', sembunyikanTooltip, true);
+        document.addEventListener('mousedown', sembunyikanTooltip, true);
+        setInterval(sembunyikanTooltip, 250);
       `;
       doc.head.appendChild(s);
     })();
