@@ -612,12 +612,14 @@ def halaman_riwayat() -> None:
         m2.metric("Rata-rata per transaksi", rp(hasil["nominal"].mean() if len(hasil) else 0))
         m3.metric("Jumlah data", f"{len(hasil)} dari {len(df)}")
 
+    versi = st.session_state.setdefault("versi_riwayat", 0)
     tampil = hasil.sort_values(["tanggal", "id"], ascending=False)[
         ["id", "tanggal", "catatan", "kategori", "nominal"]].copy()
-    tampil["nominal"] = tampil["nominal"].map(rp)
+    tampil["nominal"] = tampil["nominal"].map(rp)   # pakai nama fungsi titik-ribuan milikmu
+    tampil["edit"] = False
     tampil["hapus"] = False
     editan = st.data_editor(
-        tampil, hide_index=True, width="stretch", key="editor_riwayat",
+        tampil, hide_index=True, width="stretch", key=f"editor_riwayat_{versi}",
         disabled=["tanggal", "catatan", "kategori", "nominal"],
         column_config={
             "id": None,
@@ -625,41 +627,43 @@ def halaman_riwayat() -> None:
             "catatan": "Catatan",
             "kategori": "Kategori",
             "nominal": st.column_config.TextColumn("Nominal"),
+            "edit": st.column_config.CheckboxColumn("Edit?"),
             "hapus": st.column_config.CheckboxColumn("Hapus?"),
         })
+
     terpilih = editan.loc[editan["hapus"], "id"].tolist()
-    if st.button(f"🗑️ Hapus {len(terpilih)} baris terpilih", disabled=not terpilih):
+    if st.button(f"Hapus {len(terpilih)} baris terpilih", disabled=not terpilih):
         save_expenses(df[~df["id"].isin(terpilih)])
+        st.session_state["versi_riwayat"] += 1
         st.rerun()
 
-    with st.expander("✏️ Edit transaksi"):
-        urut = hasil.sort_values(["tanggal", "id"], ascending=False)
-        if urut.empty:
-            st.caption("Tidak ada transaksi yang cocok dengan filter di atas.")
-        else:
-            pilihan = {
-                int(b["id"]): f"{b['tanggal'].strftime('%d %b %Y')} · "
-                              f"{b['catatan'] or '-'} · {rp(b['nominal'])}"
-                for _, b in urut.iterrows()
-            }
-            id_pilih = st.selectbox("Pilih transaksi", list(pilihan),
-                                    format_func=lambda i: pilihan[i])
-            lama = df[df["id"] == id_pilih].iloc[0]
+    # Edit langsung dari tabel: centang satu baris di kolom "Edit?"
+    diedit = editan.loc[editan["edit"], "id"].tolist()
+    if len(diedit) > 1:
+        st.info("Centang hanya satu baris di kolom Edit? untuk mengubah transaksi.")
+    elif len(diedit) == 1:
+        id_pilih = int(diedit[0])
+        lama = df[df["id"] == id_pilih].iloc[0]
+        with st.container(border=True):
+            st.subheader("Edit transaksi")
             e1, e2 = st.columns(2)
             tgl = e1.date_input("Tanggal", value=lama["tanggal"].date(),
                                 max_value=date.today(), format="DD/MM/YYYY",
-                                key=f"e_tgl_{id_pilih}")
-            nom = e2.number_input("Nominal (Rp)", min_value=0, step=1000,
-                                  value=int(lama["nominal"]), key=f"e_nom_{id_pilih}")
+                                key=f"e_tgl_{id_pilih}_{versi}")
+            with e2:
+                nom = input_rupiah("Nominal (Rp)", f"e_nom_{id_pilih}_{versi}",
+                                   int(lama["nominal"]))
             idx = KATEGORI.index(lama["kategori"]) if lama["kategori"] in KATEGORI else 0
             kat = st.radio("Kategori", KATEGORI, index=idx, horizontal=True,
-                           key=f"e_kat_{id_pilih}")
-            cat = st.text_input("Catatan", value=lama["catatan"], key=f"e_cat_{id_pilih}")
+                           key=f"e_kat_{id_pilih}_{versi}")
+            cat = st.text_input("Catatan", value=lama["catatan"],
+                                key=f"e_cat_{id_pilih}_{versi}")
             if st.button("Simpan perubahan", type="primary"):
                 if nom <= 0:
                     st.error("Nominal harus lebih dari Rp 0.")
                 else:
                     ubah_pengeluaran(id_pilih, tgl, nom, kat, cat)
+                    st.session_state["versi_riwayat"] += 1
                     st.rerun()
 
 
@@ -709,6 +713,7 @@ def halaman_analisis() -> None:
         data = pd.DataFrame({
             "Bulan": [f"{BULAN_SINGKAT[p.month - 1]} {p.year}" for p in idx],
             "Pengeluaran": per.values,
+            "Rp": [rp(v) for v in per.values],
         })
         bar = alt.Chart(data).mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
             x=alt.X("Bulan:N", sort=None, title=None),
