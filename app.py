@@ -783,8 +783,8 @@ def halaman_riwayat() -> None:
             tgl = e1.date_input("Tanggal", value=lama["tanggal"].date(),
                                 max_value=date.today(), format="DD/MM/YYYY",
                                 key=f"e_tgl_{id_pilih}")
-            nom = e2.number_input("Nominal (Rp)", min_value=0, step=1000,
-                                  value=int(lama["nominal"]), key=f"e_nom_{id_pilih}")
+            with e2:
+                nom = input_rupiah("Nominal (Rp)", f"e_rp_{id_pilih}", int(lama["nominal"]))
             idx = KATEGORI.index(lama["kategori"]) if lama["kategori"] in KATEGORI else 0
             kat = st.radio("Kategori", KATEGORI, index=idx, horizontal=True,
                            key=f"e_kat_{id_pilih}")
