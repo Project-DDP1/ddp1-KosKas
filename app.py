@@ -1058,7 +1058,10 @@ def terapkan_gaya() -> None:
                         transform 150ms cubic-bezier(0, 0, 0.2, 1),
                         visibility 0s !important;
         }
-
+        /* Sembunyikan tooltip kalau tidak ada diagram di halaman (cegah tooltip nyangkut) */
+body:not(:has(.vega-embed)) #vg-tooltip-element {
+    display: none !important;
+}
         /* ---- Efek halaman, kartu, tombol ---- */
         @keyframes naik-masuk {
             from { opacity: 0; transform: translateY(10px); }
