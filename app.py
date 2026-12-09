@@ -1027,17 +1027,24 @@ def terapkan_gaya() -> None:
                     unsafe_allow_html=True)
 
     # Tooltip diagram meluncur mulus saat pindah dari satu titik/batang ke yang lain
+        # Tooltip diagram: muncul dengan fade + scale (gaya Material Design)
     st.markdown(
         """
         <style>
         #vg-tooltip-element {
-            transition: left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-                        top 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-                        visibility 0s linear 0.12s !important;
+            opacity: 0;
+            transform: scale(0.85);
+            transform-origin: top left;
+            pointer-events: none;
+            transition: opacity 100ms cubic-bezier(0.4, 0, 1, 1),
+                        transform 100ms cubic-bezier(0.4, 0, 1, 1),
+                        visibility 0s linear 100ms !important;
         }
         #vg-tooltip-element.visible {
-            transition: left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-                        top 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 150ms cubic-bezier(0, 0, 0.2, 1),
+                        transform 150ms cubic-bezier(0, 0, 0.2, 1),
                         visibility 0s !important;
         }
         </style>
