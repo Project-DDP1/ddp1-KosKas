@@ -103,7 +103,7 @@ Kelompok 12, kelas DDP1 F
 |---|---|---|
 | Aqiila Putri Khairunnisa | 2606887506 | Pengembang utama: kode aplikasi, fitur, dan dokumentasi |
 | Khaalishaa Fatih Lengkoano | 2606748515 | Logo, mockup Figma, serta masukan dan pengujian tampilan |
-| Michael Bryan Prajogo | 2606748591 | Pengujian fitur dan masukan, editor video, merancang konsep video presentasi |
+| Michael Bryan Prajogo | 2606748591 | Pengujian fitur dan masukan, editor video, merancang konsep video presentasi, pembuat survei |
 
 ## Tautan
 
@@ -111,3 +111,4 @@ Kelompok 12, kelas DDP1 F
 - Repositori: https://github.com/Project-DDP1/ddp1-KosKas
 - Video presentasi: https://youtu.be/Q86oDKjBgqI?si=gQjCrrBvmZ_Q48xr
 - Hasil survei: https://docs.google.com/spreadsheets/d/19yFl5TqrDyqweMGhFOzCPUe-FakyB6TN-osAscqqbqg/edit?usp=sharing
+- Link survei: https://forms.gle/9KzpgagXbF6S7yvs8
