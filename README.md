@@ -2,6 +2,22 @@
 
 KosKas adalah website untuk membantu anak kos mencatat pengeluaran harian, memantau budget bulanan, dan melihat ke mana uang paling banyak habis. Dibuat dengan Python dan Streamlit sebagai Proyek Kelompok Dasar-Dasar Pemrograman 1 (DDP1), Fakultas Ilmu Komputer, Universitas Indonesia.
 
+## Latar Belakang dan Bukti Masalah
+
+Anak kos mengelola uang sendiri, tetapi pengeluaran kecil harian mudah terlupa dan tagihan rutin datang tiap bulan. Untuk memastikan masalah ini nyata, kami menyebar survei "Kebutuhan Pengelolaan Keuangan Anak Kos" dan mendapat 9 responden (mahasiswa semester 1-2, 7 di antaranya anak kos).
+
+Temuan utama:
+
+- Uang sering habis sebelum akhir bulan: 4 dari 7 responden memberi nilai 4 atau 5 (skala 1-5).
+- 4 dari 7 responden kadang terlambat atau lupa membayar tagihan rutin.
+- 6 dari 7 responden tidak punya dana darurat, atau punya tetapi sering terpakai untuk kebutuhan mendadak.
+- Kendala mencatat pengeluaran: malas atau ribet mengetik (7 responden), lupa nominal (4), dan tidak tahu batas aman jajan per hari (3).
+- Pengeluaran yang paling sering terlupa: makan harian atau warteg (6), kopi, jajan, dan camilan (5), serta transportasi (4).
+
+Fitur yang paling dibutuhkan responden: tombol input cepat (7), peringatan batas budget (6), catatan utang-piutang (6), dan rekomendasi jatah aman harian (5). Hasil ini menjadi dasar fitur KosKas: input cepat, peringatan budget, utang piutang, tips hemat, dan celengan darurat.
+
+Data survei lengkap: https://docs.google.com/spreadsheets/d/19yFl5TqrDyqweMGhFOzCPUe-FakyB6TN-osAscqqbqg/edit?resourcekey=&gid=1418659193#gid=1418659193
+
 **Coba langsung (tanpa instalasi):** https://koskas.streamlit.app
 
 > Catatan: di versi online, data disimpan sementara di server Streamlit Community Cloud. Akun dan catatan bisa hilang saat aplikasi dimulai ulang. Untuk data yang tersimpan terus, jalankan di komputer sendiri (lihat bagian "Cara menjalankan").
@@ -69,9 +85,9 @@ Kelompok 12, kelas DDP1 F
 |---|---|---|
 | Aqiila Putri Khairunnisa | 2606887506 | Pengembangan utama: logika aplikasi (`app.py`), login dan data per pengguna, dashboard, tambah pengeluaran, riwayat, analisis, edit profil, tampilan (CSS), deploy, dan dokumentasi |
 | Khaalishaa Fatih Lengkoano | 2606748515 | Desain: logo KosKas dan mockup Figma, serta masukan dan pengujian tampilan |
-| Michael Bryan Prajogo | 2606748591 | Pengujian fitur dan masukan |
+| Michael Bryan Prajogo | 2606748591 | Pengujian fitur dan masukan, editor video presentasi, merancang konsep video presentasi |
 
 ## Tautan
 
 - Website: https://koskas.streamlit.app
-- Video presentasi: [ISI LINK YOUTUBE]
+- Video presentasi: https://youtu.be/Q86oDKjBgqI?si=gQjCrrBvmZ_Q48xr
